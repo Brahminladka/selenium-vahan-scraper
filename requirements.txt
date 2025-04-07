@@ -1,2 +1,12 @@
-selenium==4.18.1        # Web automation library used to interact with Vahan dashboard (Chrome driver control)
-chromedriver-autoinstaller==0.6.3  # Automatically downloads and sets the right version of ChromeDriver
+# Core dependencies
+selenium==4.18.1
+webdriver-manager==4.0.1
+pyvirtualdisplay==3.0
+
+# Data handling
+pandas==2.1.4
+openpyxl==3.1.2  # For Excel support
+
+# Utilities
+tqdm==4.66.1  # Progress bars
+python-dotenv==1.0.0  # For environment variables
