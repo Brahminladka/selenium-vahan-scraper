@@ -1,3 +1,4 @@
+# vahan_scraper.py
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -6,19 +7,20 @@ import time
 import os
 import shutil
 
-# Initialize WebDriver for Edge
-options = webdriver.EdgeOptions()
+# Create 'Data' folder if it doesn't exist
+download_dir = os.path.join(os.getcwd(), "Data")
+os.makedirs(download_dir, exist_ok=True)
+
+# Setup Chrome WebDriver
+options = webdriver.ChromeOptions()
 options.add_argument('--disable-gpu')
 options.add_argument('--window-size=1920,1080')
-options.add_argument('--start-maximized')
+options.add_argument('--headless')  # Important for GitHub Actions
+prefs = {"download.default_directory": download_dir}
+options.add_experimental_option("prefs", prefs)
 
-# Ensure Edge WebDriver is available in PATH
-driver = webdriver.Edge(options=options)
+driver = webdriver.Chrome(options=options)
 wait = WebDriverWait(driver, 60)
-
-# Define the directory for saving downloads
-download_dir = r"C:\Users\Pradyumn\Documents\internship"
-os.makedirs(download_dir, exist_ok=True)
 
 # Open the Vahan Dashboard URL with retry logic for server errors
 attempts = 0
@@ -105,11 +107,11 @@ for state_item in state_items:
 
         # Check if "No records found." message exists
         try:
-            no_records = driver.find_element(By.XPATH, "//tr[@class='ui-widget-content ui-datatable-empty-message']/td[contains(text(), 'No records found.')]")
+            driver.find_element(By.XPATH, "//tr[@class='ui-widget-content ui-datatable-empty-message']/td[contains(text(), 'No records found.')]")
             print(f"⚠️ No data available for RTO {rto_item.text}. Skipping to next RTO.")
-            continue  # Skip this RTO
+            continue
         except:
-            pass  # Continue if data is available
+            pass
 
         # Select Month
         month_dropdown_label = wait.until(EC.element_to_be_clickable((By.ID, "groupingTable:selectMonth_label")))
@@ -118,30 +120,26 @@ for state_item in state_items:
 
         month_options = wait.until(EC.presence_of_all_elements_located((By.XPATH, "//select[@id='groupingTable:selectMonth_input']/option")))
 
-        for i in range(1, len(month_options)):  # Skip first option (2025)
+        for i in range(1, len(month_options)):
             month_options = driver.find_elements(By.XPATH, "//select[@id='groupingTable:selectMonth_input']/option")
             month = month_options[i]
             month_value = month.get_attribute("value")
 
-            driver.execute_script(f"document.querySelector('#groupingTable\\\\:selectMonth_input').value = '{month_value}';")
+            driver.execute_script(f"document.querySelector('#groupingTable\\:selectMonth_input').value = '{month_value}';")
             time.sleep(2)
             driver.execute_script("arguments[0].dispatchEvent(new Event('change', {bubbles: true}));", month)
             print(f"✅ Selected Month: {month.text}")
             time.sleep(3)
 
-            # 🔹 **Download Excel File**
             try:
                 download_button = driver.find_element(By.ID, "groupingTable:j_idt79")
                 driver.execute_script("arguments[0].click();", download_button)
                 time.sleep(3)
 
-                # Move downloaded file to the specific folder
-                for file_name in os.listdir(os.getcwd()):
-                    if file_name.endswith((".csv", ".xlsx")):
-                        src = os.path.join(os.getcwd(), file_name)
-                        dst = os.path.join(download_dir, file_name)
-                        shutil.move(src, dst)
-                        print(f"📂 Saved report for {state_item.text} - {rto_item.text} - {month.text} at {dst}")
+                for file_name in os.listdir(download_dir):
+                    if file_name.endswith(('.csv', '.xlsx')):
+                        file_path = os.path.join(download_dir, file_name)
+                        print(f"📂 Saved report at {file_path}")
             except Exception as e:
                 print(f"❌ Download failed for {state_item.text} - {rto_item.text} - {month.text}: {e}")
 
