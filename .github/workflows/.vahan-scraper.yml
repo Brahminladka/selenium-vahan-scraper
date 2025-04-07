@@ -1,42 +1,49 @@
-name: Run Vahan Scraper
+name: Vahan Data Scraper
 
 on:
   schedule:
-    - cron: '30 9 * * *'  # 9:30 AM UTC = 3:00 PM IST
-  workflow_dispatch:  # Manual trigger
+    - cron: '30 9 * * *'  # Runs at 3:00 PM IST daily
+  workflow_dispatch:
 
 jobs:
-  run-scraper:
+  scrape:
     runs-on: ubuntu-latest
+    timeout-minutes: 120  # Increased timeout
 
     steps:
-    - name: Checkout repo
+    - name: Checkout repository
       uses: actions/checkout@v3
 
-    - name: Setup Python
+    - name: Set up Python 3.11
       uses: actions/setup-python@v4
       with:
         python-version: '3.11'
 
-    - name: Install dependencies
-      run: pip install -r requirements.txt
-
-    - name: Install Chrome
+    - name: Install system dependencies
       run: |
-        sudo apt update
-        sudo apt install -y wget unzip xvfb
-        wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-        sudo apt install -y ./google-chrome-stable_current_amd64.deb
+        sudo apt-get update
+        sudo apt-get install -y xvfb libgbm-dev
 
-    - name: Download ChromeDriver
+    - name: Install Python packages
       run: |
-        CHROME_VERSION=$(google-chrome --version | grep -oP '\d+\.\d+\.\d+')
-        DRIVER_VERSION=$(curl -s https://chromedriver.storage.googleapis.com/LATEST_RELEASE_$CHROME_VERSION)
-        wget https://chromedriver.storage.googleapis.com/$DRIVER_VERSION/chromedriver_linux64.zip
-        unzip chromedriver_linux64.zip
-        sudo mv chromedriver /usr/local/bin/
-        sudo chmod +x /usr/local/bin/chromedriver
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
 
     - name: Run scraper
-      run: |
-        xvfb-run python vahan_scraper.py
+      run: xvfb-run python vahan_scraper.py
+
+    - name: Archive scraped data
+      uses: actions/upload-artifact@v3
+      with:
+        name: vahan-data
+        path: Data/
+        retention-days: 7
+
+    - name: Notify on failure
+      if: failure()
+      uses: actions-slack@v3
+      with:
+        slack-bot-user-oauth-access-token: ${{ secrets.SLACK_TOKEN }}
+        channel: '#alerts'
+        status: FAILED
+        fields: repo,message,commit,author,action
