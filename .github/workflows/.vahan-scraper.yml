@@ -2,7 +2,7 @@ name: Run Vahan Scraper
 
 on:
   schedule:
-    - cron: '30 16 * * *'  # 10:00 PM IST (16:30 UTC)
+    - cron: '10 9 * * *'  # Runs at 2:40 PM IST (09:10 AM UTC)
   workflow_dispatch:  # Manual trigger
 
 jobs:
