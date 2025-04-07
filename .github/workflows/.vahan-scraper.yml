@@ -2,48 +2,68 @@ name: Vahan Data Scraper
 
 on:
   schedule:
-    - cron: '30 9 * * *'  # Runs at 3:00 PM IST daily
-  workflow_dispatch:
+    - cron: '30 9 * * *'  # 9:30 AM UTC = 3:00 PM IST daily
+  workflow_dispatch:       # Allows manual triggering
 
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 120  # Increased timeout
+    timeout-minutes: 120   # Prevents timeout during long scraping sessions
 
     steps:
+    # 1. Repository Checkout
     - name: Checkout repository
       uses: actions/checkout@v3
+      with:
+        fetch-depth: 0     # Fetches all history for version tracking
 
+    # 2. Python Environment Setup
     - name: Set up Python 3.11
       uses: actions/setup-python@v4
       with:
         python-version: '3.11'
+        cache: 'pip'       # Caches dependencies for faster runs
 
+    # 3. System Dependencies
     - name: Install system dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y xvfb libgbm-dev
+        sudo apt-get install -y \
+          xvfb \           # Virtual display
+          libgbm-dev \     # Chrome dependency
+          wget \           # For potential downloads
+          unzip            # For ChromeDriver
 
+    # 4. Python Dependencies
     - name: Install Python packages
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
+        pip install --no-cache-dir -r requirements.txt
 
+    # 5. Main Scraper Execution
     - name: Run scraper
-      run: xvfb-run python vahan_scraper.py
+      run: |
+        xvfb-run -a python vahan_scraper.py
+      env:
+        HEADLESS: 'true'   # Passes headless flag to script
 
+    # 6. Data Archiving
     - name: Archive scraped data
+      if: always()         # Runs even if previous steps fail
       uses: actions/upload-artifact@v3
       with:
-        name: vahan-data
+        name: vahan-data-$(date +'%Y-%m-%d')
         path: Data/
         retention-days: 7
+        compression-level: 9
 
+    # 7. Failure Notification
     - name: Notify on failure
-      if: failure()
+      if: failure()        # Only runs on failure
       uses: actions-slack@v3
       with:
         slack-bot-user-oauth-access-token: ${{ secrets.SLACK_TOKEN }}
         channel: '#alerts'
         status: FAILED
         fields: repo,message,commit,author,action
+        mention_users: ${{ secrets.SLACK_ALERT_USERS }}
